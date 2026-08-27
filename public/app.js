@@ -1439,12 +1439,23 @@ function loadPlayer(index) {
     ? 'sandbox="allow-scripts allow-presentation allow-popups allow-forms"'
     : '';
 
+  // Referer policy differs by embed type. Proxied players load from our own
+  // origin, so there is nothing useful to send and `no-referrer` keeps our
+  // paths out of the picture. Direct embeds are the opposite: several player
+  // hosts bounce a referer-less request to their owner's homepage (videonode.de
+  // redirects to the source site), so they need to see who is framing them.
+  // `origin` sends the bare origin — enough for the check, without leaking the
+  // slug the user is watching.
+  const referrerAttr = p.proxied
+    ? 'referrerpolicy="no-referrer"'
+    : 'referrerpolicy="origin"';
+
   wrap.innerHTML = `<iframe
     id="${idPrefix}player-iframe"
     src="${esc(playerUrl)}"
     allowfullscreen
     allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
-    referrerpolicy="no-referrer"
+    ${referrerAttr}
     ${sandboxAttr}
   ></iframe>
   <button class="player-fullscreen-btn" id="${idPrefix}player-fullscreen-btn"

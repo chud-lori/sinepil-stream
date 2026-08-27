@@ -319,6 +319,18 @@ app.get('/api/home', async (req, res) => {
 const MAX_REDIRECT_HOPS  = 5;
 const PROXY_MAX_BODY     = 10 * 1024 * 1024; // 10 MB — caps memory per request
 
+// Referer/Origin a player host expects: its own origin. Players embedded by
+// the source site check the referring page, and a mismatched Referer reads as
+// a hotlink.
+function playerRefererFor(rawUrl) {
+  try {
+    const { origin } = new URL(rawUrl);
+    return { Referer: origin + '/', Origin: origin };
+  } catch {
+    return { Referer: 'https://playeriframe.sbs/', Origin: 'https://playeriframe.sbs' };
+  }
+}
+
 async function safeProxyFetch(initialUrl, axiosOpts, guard = assertSafeOutboundUrl) {
   let currentUrl = initialUrl;
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
@@ -390,8 +402,10 @@ app.get('/api/proxy', async (req, res) => {
     response = await safeProxyFetch(url, {
       headers: {
         ...PLAYER_HDRS,
-        Referer: 'https://playeriframe.sbs/',
-        Origin:  'https://playeriframe.sbs',
+        // Hotlink checks compare Referer against the player's own host, so a
+        // blanket playeriframe.sbs Referer only works for playeriframe embeds.
+        // Fall back to it when the target URL can't be parsed.
+        ...playerRefererFor(url),
       },
       responseType:     'arraybuffer',
       timeout:          15000,
