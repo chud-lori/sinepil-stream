@@ -4,6 +4,23 @@ The server runs the app in a **Docker container** exposed via **Nginx** as a rev
 
 ---
 
+## Scraper egress (Cloudflare challenges)
+
+Source sites enable Cloudflare managed challenges against datacenter IPs — on a VPS
+(Tencent etc.) every source fetch gets `403 "Just a moment..."`. Residential IPs pass.
+
+Fix: deploy the egress worker (`scripts/scraper-egress-worker.js`, instructions in its
+header — ~2 min in the Cloudflare dashboard) and set
+`SCRAPER_WORKER_URL=https://<name>.<account>.workers.dev` in `docker-compose.override.yml`.
+
+The worker fetches source pages from inside Cloudflare's own network where the
+challenge never applies. Player hosts and poster CDNs are not challenged and go direct.
+Free tier (100k req/day) is plenty given the app's response caching. Server-specific
+config (`DETAIL_VIEW_MODE`, worker URL) belongs in `docker-compose.override.yml`, which
+git ignores — tracked `docker-compose.yml` stays clean.
+
+---
+
 ## Deploy
 
 ```bash

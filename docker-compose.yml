@@ -10,12 +10,11 @@ services:
       - PORT=3500
       - MAINTENANCE_MODE=0   # flip to 1 to take playback offline during an upstream rotation
       - DETAIL_VIEW_MODE=modal # modal or page; page renders /movie/:slug as an inline detail page
-      # Cloudflare challenges datacenter IPs on the source sites — source fetches
-      # route through the FlareSolverr sidecar when this is set. Remove to fetch direct.
-      - FLARESOLVERR_URL=http://flaresolverr:8191
-    depends_on:
-      flaresolverr:
-        condition: service_healthy
+      # Egress for source-site scrapes behind CF challenges on datacenter IPs.
+      # Deploy scripts/scraper-egress-worker.js (see file header) and set the
+      # workers.dev URL here or in docker-compose.override.yml. Leave empty on
+      # non-challenged networks.
+      - SCRAPER_WORKER_URL=
     # Cap container memory. Node ~80MB. 400M leaves plenty of headroom for
     # SQLite + concurrent scrapes. If we breach, Docker OOMs the container
     # and `restart` brings it back.
@@ -23,26 +22,6 @@ services:
     volumes:
       - sinepilstream_data:/app/data   # named volume — lives in /var/lib/docker/volumes/, NOT in the project dir
       - ./logs:/app/logs
-
-  # Headless-Chromium challenge solver. Only contacted for source-site HTML
-  # (listing/detail pages); player hosts and poster CDNs are fetched directly.
-  # Needs ~1 GB RAM for the bundled Chromium.
-  flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:latest
-    container_name: flaresolverr
-    restart: unless-stopped
-    environment:
-      - LOG_LEVEL=info
-    mem_limit: 1g
-    # Chromium launch takes ~8 s; without the healthcheck the app starts
-    # first, its first source fetches hit ECONNREFUSED, and they fall back
-    # to direct fetches that CF 403s.
-    healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8191/', timeout=5)"]
-      interval: 5s
-      timeout: 6s
-      retries: 12
-      start_period: 20s
 
 volumes:
   sinepilstream_data:
