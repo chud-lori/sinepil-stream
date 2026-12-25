@@ -10,11 +10,17 @@ services:
       - PORT=3500
       - MAINTENANCE_MODE=0   # flip to 1 to take playback offline during an upstream rotation
       - DETAIL_VIEW_MODE=modal # modal or page; page renders /movie/:slug as an inline detail page
-      # Egress for source-site scrapes behind CF challenges on datacenter IPs.
-      # Deploy scripts/scraper-egress-worker.js (see file header) and set the
-      # workers.dev URL here or in docker-compose.override.yml. Leave empty on
-      # non-challenged networks.
-      - SCRAPER_WORKER_URL=
+      # Fully server-side egress: the Byparr sidecar (patchright/camoufox)
+      # solves the CF challenge from this server's own IP; the clearance
+      # cookie stays valid for that IP, so all app fetches are trusted.
+      # NOTE: FlareSolverr 3.x does NOT solve the current challenge — use Byparr.
+      - FLARESOLVERR_URL=http://byparr:8191
+      # Optional extra fallback layers (tunnel / free pool), see LESSONS.md.
+      - SCRAPER_PROXY_URL=
+      - SCRAPER_FREE_PROXIES=0
+    depends_on:
+      byparr:
+        condition: service_healthy
     # Cap container memory. Node ~80MB. 400M leaves plenty of headroom for
     # SQLite + concurrent scrapes. If we breach, Docker OOMs the container
     # and `restart` brings it back.
@@ -22,6 +28,27 @@ services:
     volumes:
       - sinepilstream_data:/app/data   # named volume — lives in /var/lib/docker/volumes/, NOT in the project dir
       - ./logs:/app/logs
+
+  # Challenge solver — patchright/camoufox (FlareSolverr-compatible /v1 API).
+  # Solves the source sites' CF managed challenge server-side from this VPS's
+  # own IP; the app's plain fetches then ride the clearance cookie.
+  # Needs ~1 GB RAM + the tmpfs/shm for the browser.
+  byparr:
+    image: ghcr.io/thephaseless/byparr:latest
+    container_name: byparr
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=info
+    mem_limit: 1g
+    shm_size: 512mb
+    tmpfs:
+      - /tmp:exec,mode=1777,size=1g
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8191/docs', timeout=5)\""]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 60s
 
 volumes:
   sinepilstream_data:
