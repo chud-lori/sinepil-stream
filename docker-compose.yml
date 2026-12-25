@@ -44,13 +44,13 @@ services:
     tmpfs:
       - /tmp:exec,mode=1777,size=1g
     healthcheck:
-      # No system python3 in the byparr image (uv-managed venv only) — probe
-      # the TCP port with bash /dev/tcp instead.
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8191 && printf 'GET /docs HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q 'HTTP/1.1 200' <&3"]
+      # No system python3, no curl, and sh has no /dev/tcp — use uv's python.
+      # --no-sync keeps the probe offline (deps are baked into the image).
+      test: ["CMD", "uv", "run", "--no-sync", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8191/docs', timeout=5)"]
       interval: 10s
       timeout: 6s
       retries: 12
-      start_period: 60s
+      start_period: 90s
 
 volumes:
   sinepilstream_data:
