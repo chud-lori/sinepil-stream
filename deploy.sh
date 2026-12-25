@@ -35,10 +35,13 @@ if [ "${MAINT:-0}" = "1" ]; then
   warn "MAINTENANCE_MODE=1 — skipping canary scrape."
 else
   info "Waiting for app to accept requests…"
-  for i in $(seq 1 30); do
-    curl -fsS -o /dev/null --max-time 2 "http://localhost:${PORT}/api/home" && break
-    sleep 1
-    [ "$i" = "30" ] && die "App didn't respond on :${PORT} within 30s. Check 'docker compose logs'."
+  # Cold start is slow on purpose: the first /api/home queues every rail
+  # through FlareSolverr and pays the Cloudflare challenge-solving tax once
+  # per host (~30–60 s). Generous per-probe timeout, many retries.
+  for i in $(seq 1 60); do
+    curl -fsS -o /dev/null --max-time 10 "http://localhost:${PORT}/api/home" && break
+    sleep 2
+    [ "$i" = "60" ] && die "App didn't respond on :${PORT} within ~4 min. Check 'docker compose logs'."
   done
 
   # Flush the SQLite response cache — entries from the previous container are
@@ -52,7 +55,7 @@ else
     || warn "Cache flush failed — continuing; entries will expire naturally within 30 min."
 
   info "Canary scrape: GET /api/movie/${CANARY_SLUG}…"
-  resp="$(curl -fsS --max-time 40 "http://localhost:${PORT}/api/movie/${CANARY_SLUG}" || true)"
+  resp="$(curl -fsS --max-time 90 "http://localhost:${PORT}/api/movie/${CANARY_SLUG}" || true)"
   if echo "$resp" | grep -q '"finalUrl":"http'; then
     info "Canary OK — at least one player resolved."
   else
