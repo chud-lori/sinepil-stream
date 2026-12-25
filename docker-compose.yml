@@ -14,7 +14,8 @@ services:
       # route through the FlareSolverr sidecar when this is set. Remove to fetch direct.
       - FLARESOLVERR_URL=http://flaresolverr:8191
     depends_on:
-      - flaresolverr
+      flaresolverr:
+        condition: service_healthy
     # Cap container memory. Node ~80MB. 400M leaves plenty of headroom for
     # SQLite + concurrent scrapes. If we breach, Docker OOMs the container
     # and `restart` brings it back.
@@ -33,6 +34,15 @@ services:
     environment:
       - LOG_LEVEL=info
     mem_limit: 1g
+    # Chromium launch takes ~8 s; without the healthcheck the app starts
+    # first, its first source fetches hit ECONNREFUSED, and they fall back
+    # to direct fetches that CF 403s.
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8191/', timeout=5)"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
 
 volumes:
   sinepilstream_data:
