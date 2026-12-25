@@ -23,7 +23,7 @@ info "Building new image…"
 docker compose build --no-cache
 
 info "Restarting container…"
-docker compose up -d --force-recreate
+docker compose up -d --force-recreate --remove-orphans
 
 # Canary scrape — verify the new container can actually resolve a player.
 # Catches upstream rotations (CDN URL, obfuscation, host) at deploy time
