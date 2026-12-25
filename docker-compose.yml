@@ -12,9 +12,12 @@ services:
       - DETAIL_VIEW_MODE=modal # modal or page; page renders /movie/:slug as an inline detail page
       # Fully server-side egress: the Byparr sidecar (patchright/camoufox)
       # solves the CF challenge from this server's own IP; the clearance
-      # cookie stays valid for that IP, so all app fetches are trusted.
+      # cookie persists to the data volume and all app fetches ride it.
       # NOTE: FlareSolverr 3.x does NOT solve the current challenge — use Byparr.
       - FLARESOLVERR_URL=http://byparr:8191
+      # Auto-restart the solver container when it wedges (camoufox context
+      # leak). Requires the docker socket mount below.
+      - FLARE_AUTOHEAL=1
       # Optional extra fallback layers (tunnel / free pool), see LESSONS.md.
       - SCRAPER_PROXY_URL=
       - SCRAPER_FREE_PROXIES=0
@@ -25,21 +28,28 @@ services:
     # concurrent scrapes while keeping room for the solver sidecar below.
     mem_limit: 250m
     volumes:
+      # Solver wedge recovery — the app restarts the byparr container itself.
+      # Docker socket = host-root equivalent; acceptable on a single-tenant box.
+      - /var/run/docker.sock:/var/run/docker.sock
       - sinepilstream_data:/app/data   # named volume — lives in /var/lib/docker/volumes/, NOT in the project dir
       - ./logs:/app/logs
 
   # Challenge solver — patchright/camoufox (FlareSolverr-compatible /v1 API).
   # Solves the source sites' CF managed challenge server-side from this VPS's
   # own IP; the app's plain fetches then ride the clearance cookie.
-  # Capped at 600m so a memory-hungry browser OOMs ITSELF instead of starving
-  # co-hosted apps (verified on a 2 GB box, Dec 2026).
+  # camoufox leaks browser contexts over time (~10 solves) and page loads
+  # degrade to 240 s timeouts on small boxes — the autoheal service below
+  # restarts it whenever the healthcheck fails. Needs 1g: camoufox cannot
+  # launch under 600m (verified Dec 2026).
   byparr:
     image: ghcr.io/thephaseless/byparr:latest
     container_name: byparr
     restart: unless-stopped
+    labels:
+      - autoheal=true
     environment:
       - LOG_LEVEL=info
-    mem_limit: 600m
+    mem_limit: 1g
     shm_size: 512mb
     tmpfs:
       - /tmp:exec,mode=1777,size=1g
@@ -47,10 +57,11 @@ services:
       # No system python3, no curl, and sh has no /dev/tcp — use uv's python.
       # --no-sync keeps the probe offline (deps are baked into the image).
       test: ["CMD", "uv", "run", "--no-sync", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8191/docs', timeout=5)"]
-      interval: 10s
-      timeout: 6s
-      retries: 12
+      interval: 30s
+      timeout: 10s
+      retries: 3
       start_period: 90s
+
 
 volumes:
   sinepilstream_data:
