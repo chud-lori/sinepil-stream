@@ -21,10 +21,6 @@ services:
       # Optional extra fallback layers (tunnel / free pool), see LESSONS.md.
       - SCRAPER_PROXY_URL=
       - SCRAPER_FREE_PROXIES=0
-    volumes:
-      # Solver wedge recovery — the app restarts the byparr container itself.
-      # Docker socket = host-root equivalent; acceptable on a single-tenant box.
-      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       byparr:
         condition: service_healthy
@@ -32,6 +28,9 @@ services:
     # concurrent scrapes while keeping room for the solver sidecar below.
     mem_limit: 250m
     volumes:
+      # Solver wedge recovery — the app restarts the byparr container itself.
+      # Docker socket = host-root equivalent; acceptable on a single-tenant box.
+      - /var/run/docker.sock:/var/run/docker.sock
       - sinepilstream_data:/app/data   # named volume — lives in /var/lib/docker/volumes/, NOT in the project dir
       - ./logs:/app/logs
 
