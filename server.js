@@ -5,8 +5,15 @@ const cheerio   = require('cheerio');
 const helmet    = require('helmet');
 const rateLimit = require('express-rate-limit');
 const scraper   = require('./scraper');
+const { httpAgent, httpsAgent } = require('./lib/http');
 const { assertSafeOutboundUrl, assertSafePosterUrl } = require('./lib/security');
 const sync      = require('./lib/sync');
+
+// Route the server's own outbound fetches (proxy, poster proxy) through the
+// same DoH-aware DNS lookup as the scraper — the ISP DNS hijack breaks them
+// otherwise.
+axios.defaults.httpAgent = httpAgent;
+axios.defaults.httpsAgent = httpsAgent;
 
 const app = express();
 
@@ -100,7 +107,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
   },
 }));
 
-const SOURCE_ORIGIN = 'https://tv10.lk21official.cc';
+const SOURCE_ORIGIN = 'https://tv.lk21official.dev';
 const BROWSER_UA  = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
 const PLAYER_HDRS = {
