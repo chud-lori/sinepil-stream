@@ -134,21 +134,12 @@ node scripts/smoke-player-check.js
    can score as "not a residential browser" (Workers, WARP, FlareSolverr's
    headless Chromium, jina's fetcher) gets challenged. Consumer IPs are the
    only reliable free egress — hence the proxy pool.
-8. **Check a PR's merge state before pushing follow-up work to its branch.**
-   Commits pushed to a merged PR's branch vanish silently ("Everything
-   up-to-date" push, PR can't be reopened, changes invisible to everyone).
-   After any `gh pr merge`, start follow-up work from a fresh branch off
-   `origin/main` — or the fix never lands (cost: a broken healthcheck sat
-   invisible on a merged branch while deploys kept failing).
-9. **Safety defaults (memory caps, timeouts, healthchecks) belong in the
-   tracked repo, not per-server overrides.** An uncapped solver container
-   starved co-hosted apps on a 2 GB box. Overrides are for values that
-   genuinely differ per server (env URLs, feature flags) — not invariants.
-10. **A healthcheck must use only what exists in the target image.** The
-    byparr healthcheck failed forever because it assumed bash's `/dev/tcp`
-    (image ships dash) and system `python3` (image ships only uv). Verify
-    with `docker compose exec <svc> sh -c 'which python3 python bash curl'`
-    before writing the probe.
+8. **Solver sidecars need image-compatible healthchecks and readiness gates.**
+   Byparr has no system python3/curl (uv venv only) and dash has no
+   /dev/tcp — a probe that assumes either fails forever, silently blocking
+   `depends_on: service_healthy`. Browser solvers also boot slowly
+   (camoufox ~2–3 min incl. GeoIP fetch): give them `start_period` headroom
+   and memory caps so the browser OOMs itself instead of co-hosted apps.
 
 ## 7. Related PRs (the audit trail)
 
