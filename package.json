@@ -26,7 +26,9 @@
     "cheerio": "^1.2.0",
     "express": "^5.2.1",
     "express-rate-limit": "^8.5.1",
-    "helmet": "^8.1.0"
+    "helmet": "^8.1.0",
+    "https-proxy-agent": "^9.1.0",
+    "socks-proxy-agent": "^10.1.0"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^0.1.97"
