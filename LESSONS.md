@@ -134,6 +134,21 @@ node scripts/smoke-player-check.js
    can score as "not a residential browser" (Workers, WARP, FlareSolverr's
    headless Chromium, jina's fetcher) gets challenged. Consumer IPs are the
    only reliable free egress — hence the proxy pool.
+8. **Check a PR's merge state before pushing follow-up work to its branch.**
+   Commits pushed to a merged PR's branch vanish silently ("Everything
+   up-to-date" push, PR can't be reopened, changes invisible to everyone).
+   After any `gh pr merge`, start follow-up work from a fresh branch off
+   `origin/main` — or the fix never lands (cost: a broken healthcheck sat
+   invisible on a merged branch while deploys kept failing).
+9. **Safety defaults (memory caps, timeouts, healthchecks) belong in the
+   tracked repo, not per-server overrides.** An uncapped solver container
+   starved co-hosted apps on a 2 GB box. Overrides are for values that
+   genuinely differ per server (env URLs, feature flags) — not invariants.
+10. **A healthcheck must use only what exists in the target image.** The
+    byparr healthcheck failed forever because it assumed bash's `/dev/tcp`
+    (image ships dash) and system `python3` (image ships only uv). Verify
+    with `docker compose exec <svc> sh -c 'which python3 python bash curl'`
+    before writing the probe.
 
 ## 7. Related PRs (the audit trail)
 
@@ -145,4 +160,8 @@ node scripts/smoke-player-check.js
 | #14 | Deploy cold-start budgets |
 | #15 | Cloudflare Worker egress |
 | #16 | `SCRAPER_PROXY_URL` http/socks5 egress |
-| current | Free rotating proxy pool (`SCRAPER_FREE_PROXIES=1`) |
+| #17 | Free rotating proxy pool (`SCRAPER_FREE_PROXIES=1`) |
+| #18 | Home-egress proxy (optional tunnel; pool burst hardening) |
+| #19 | Serve-stale-on-error + SOCKS5 pool sources + background pre-warm |
+| #20 | Byparr solver sidecar (patchright/camoufox) |
+| #21 | Byparr healthcheck fix + memory caps in tracked compose |
