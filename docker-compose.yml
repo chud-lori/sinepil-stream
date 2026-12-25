@@ -21,10 +21,9 @@ services:
     depends_on:
       byparr:
         condition: service_healthy
-    # Cap container memory. Node ~80MB. 400M leaves plenty of headroom for
-    # SQLite + concurrent scrapes. If we breach, Docker OOMs the container
-    # and `restart` brings it back.
-    mem_limit: 400m
+    # Cap container memory. Node ~80MB. 250M leaves headroom for SQLite +
+    # concurrent scrapes while keeping room for the solver sidecar below.
+    mem_limit: 250m
     volumes:
       - sinepilstream_data:/app/data   # named volume — lives in /var/lib/docker/volumes/, NOT in the project dir
       - ./logs:/app/logs
@@ -32,23 +31,26 @@ services:
   # Challenge solver — patchright/camoufox (FlareSolverr-compatible /v1 API).
   # Solves the source sites' CF managed challenge server-side from this VPS's
   # own IP; the app's plain fetches then ride the clearance cookie.
-  # Needs ~1 GB RAM + the tmpfs/shm for the browser.
+  # Capped at 600m so a memory-hungry browser OOMs ITSELF instead of starving
+  # co-hosted apps (verified on a 2 GB box, Dec 2026).
   byparr:
     image: ghcr.io/thephaseless/byparr:latest
     container_name: byparr
     restart: unless-stopped
     environment:
       - LOG_LEVEL=info
-    mem_limit: 1g
+    mem_limit: 600m
     shm_size: 512mb
     tmpfs:
       - /tmp:exec,mode=1777,size=1g
     healthcheck:
-      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8191/docs', timeout=5)\""]
+      # No system python3, no curl, and sh has no /dev/tcp — use uv's python.
+      # --no-sync keeps the probe offline (deps are baked into the image).
+      test: ["CMD", "uv", "run", "--no-sync", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8191/docs', timeout=5)"]
       interval: 10s
       timeout: 6s
       retries: 12
-      start_period: 60s
+      start_period: 90s
 
 volumes:
   sinepilstream_data:
