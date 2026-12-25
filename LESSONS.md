@@ -134,6 +134,12 @@ node scripts/smoke-player-check.js
    can score as "not a residential browser" (Workers, WARP, FlareSolverr's
    headless Chromium, jina's fetcher) gets challenged. Consumer IPs are the
    only reliable free egress — hence the proxy pool.
+8. **Solver sidecars need image-compatible healthchecks and readiness gates.**
+   Byparr has no system python3/curl (uv venv only) and dash has no
+   /dev/tcp — a probe that assumes either fails forever, silently blocking
+   `depends_on: service_healthy`. Browser solvers also boot slowly
+   (camoufox ~2–3 min incl. GeoIP fetch): give them `start_period` headroom
+   and memory caps so the browser OOMs itself instead of co-hosted apps.
 
 ## 7. Related PRs (the audit trail)
 
@@ -145,4 +151,8 @@ node scripts/smoke-player-check.js
 | #14 | Deploy cold-start budgets |
 | #15 | Cloudflare Worker egress |
 | #16 | `SCRAPER_PROXY_URL` http/socks5 egress |
-| current | Free rotating proxy pool (`SCRAPER_FREE_PROXIES=1`) |
+| #17 | Free rotating proxy pool (`SCRAPER_FREE_PROXIES=1`) |
+| #18 | Home-egress proxy (optional tunnel; pool burst hardening) |
+| #19 | Serve-stale-on-error + SOCKS5 pool sources + background pre-warm |
+| #20 | Byparr solver sidecar (patchright/camoufox) |
+| #21 | Byparr healthcheck fix + memory caps in tracked compose |
